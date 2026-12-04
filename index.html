@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Сортировка карточек</title>
+  <style>
+    :root {
+      --ink: #172033;
+      --muted: #68738a;
+      --line: #e2e7f0;
+      --surface: #fff;
+      --blue: #5865e8;
+      --blue-soft: #eef0ff;
+      --green: #168451;
+      --green-soft: #e8f7ef;
+      --red: #c84450;
+      --red-soft: #fff0f1;
+      --shadow: 0 12px 34px rgba(27, 39, 71, .08);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 32px 20px 48px;
+      color: var(--ink);
+      background: radial-gradient(ellipse at 50% -20%, #e9edff 0, transparent 48%), #f5f7fb;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    button { font: inherit; }
+    .app { width: min(100%, 1000px); margin: 0 auto; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 30px; }
+    .eyebrow { margin: 0 0 7px; color: var(--blue); font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(26px, 5vw, 38px); letter-spacing: -.04em; }
+    .header-actions { display: flex; align-items: center; gap: 12px; }
+    .progress { padding: 10px 15px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.82); color: var(--muted); font-size: 14px; white-space: nowrap; }
+    .progress strong { color: var(--ink); }
+    .lives { padding: 10px 14px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.82); color: #d74659; font-size: 17px; letter-spacing: 3px; white-space: nowrap; }
+    .life-lost { opacity: .22; filter: grayscale(1); }
+    .game-over { position: fixed; inset: 0; z-index: 30; display: none; place-items: center; padding: 20px; background: rgba(20,27,45,.68); backdrop-filter: blur(7px); }
+    .game-over.visible { display: grid; animation: appear .28s ease both; }
+    .game-over-card { width: min(100%, 410px); padding: 28px; border: 1px solid rgba(255,255,255,.7); border-radius: 26px; background: #fff; box-shadow: 0 24px 80px rgba(7,12,26,.3); text-align: center; }
+    .game-over-art { display: block; width: min(100%, 270px); height: auto; margin: 0 auto 10px; }
+    .game-over-card h2 { margin: 0 0 8px; color: #c84450; font-size: clamp(30px, 8vw, 42px); letter-spacing: .08em; }
+    .game-over-card p { margin: 0 0 20px; color: var(--muted); }
+    .reset { min-height: 42px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--ink); color: #fff; font-weight: 700; cursor: pointer; transition: transform .16s, background .16s; }
+    .reset:hover { background: #303d59; transform: translateY(-1px); }
+    .reset:focus-visible, .card:focus-visible { outline: 3px solid #99a2ff; outline-offset: 3px; }
+    .panel { padding: 22px; border: 1px solid rgba(226,231,240,.9); border-radius: 22px; background: rgba(255,255,255,.88); box-shadow: var(--shadow); }
+    .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 16px; }
+    .section-head h2 { margin: 0; font-size: 17px; letter-spacing: -.02em; }
+    .hint { color: var(--muted); font-size: 13px; }
+    .card-pool { display: flex; min-height: 88px; flex-wrap: wrap; align-content: flex-start; gap: 10px; }
+    .card {
+      position: relative; display: inline-flex; align-items: center; justify-content: center;
+      min-height: 46px; padding: 11px 17px; border: 1px solid var(--line); border-radius: 13px;
+      background: #fff; color: var(--ink); box-shadow: 0 3px 8px rgba(24,36,65,.05);
+      font-weight: 700; text-align: center; cursor: grab; user-select: none; touch-action: none;
+      transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease, background .16s ease;
+    }
+    .card:hover { border-color: #adb5ff; box-shadow: 0 7px 17px rgba(50,64,130,.12); transform: translateY(-2px); }
+    .card:active { cursor: grabbing; }
+    .card.dragging { z-index: 10; position: fixed; margin: 0; pointer-events: none; cursor: grabbing; transform: scale(1.04) rotate(1deg); box-shadow: 0 18px 38px rgba(25,35,67,.22); }
+    .card.correct { border-color: #a8dfbf; background: var(--green-soft); color: #126b42; cursor: default; box-shadow: none; }
+    .card.correct:hover { transform: none; }
+    .card.wrong { border-color: #f0a8af; background: var(--red-soft); color: #a82e3b; animation: shake .36s ease; }
+    @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+    .empty { align-self: center; color: #a0a8b8; font-size: 14px; }
+    .categories { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
+    .zone { min-height: 235px; padding: 20px; border: 2px dashed #dce2ee; border-radius: 20px; background: rgba(255,255,255,.64); transition: border-color .18s, background .18s, transform .18s; }
+    .zone.active { border-color: #8f99ff; background: var(--blue-soft); transform: translateY(-2px); }
+    .zone h2 { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 5px; font-size: 20px; letter-spacing: -.03em; }
+    .zone-count { display: grid; min-width: 27px; height: 27px; place-items: center; border-radius: 50%; background: #f0f2f8; color: var(--muted); font-size: 12px; }
+    .zone p { margin: 0 0 17px; color: var(--muted); font-size: 13px; }
+    .zone-cards { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 9px; }
+    .zone .card { cursor: default; }
+    .zone .card:active { cursor: default; }
+    .message { display: none; margin-top: 20px; padding: 18px 20px; border: 1px solid #b8e5ca; border-radius: 16px; background: var(--green-soft); color: #126b42; text-align: center; }
+    .message.visible { display: block; animation: appear .35s ease both; }
+    .message strong { display: block; margin-bottom: 4px; font-size: 19px; }
+    .message span { color: #337a56; font-size: 14px; }
+    @keyframes appear { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+    @media (max-width: 640px) {
+      body { padding: 22px 14px 32px; }
+      header { align-items: flex-start; flex-direction: column; gap: 15px; margin-bottom: 20px; }
+      .header-actions { width: 100%; justify-content: space-between; }
+      .panel { padding: 17px; border-radius: 18px; }
+      .section-head { align-items: flex-start; flex-direction: column; gap: 5px; }
+      .categories { grid-template-columns: 1fr; gap: 12px; margin-top: 14px; }
+      .zone { min-height: 170px; padding: 17px; }
+      .card { min-height: 44px; padding: 10px 14px; font-size: 14px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div>
+        <p class="eyebrow">Мини-игра</p>
+        <h1>Разложи по полкам</h1>
+      </div>
+      <div class="header-actions">
+        <div class="lives" id="lives" aria-label="Осталось три жизни" aria-live="polite">♥ ♥ ♥</div>
+        <div class="progress" aria-live="polite">Распределено: <strong id="progress">0 из 20</strong></div>
+        <button class="reset" id="reset" type="button">Начать заново</button>
+      </div>
+    </header>
+
+
+    <section class="categories" id="categories" aria-label="Категории"></section>
+
+    <section class="panel" aria-labelledby="pool-title">
+      <div class="section-head">
+        <h2 id="pool-title">Карточки</h2>
+        <span class="hint">Перетащите каждую карточку в подходящую категорию</span>
+      </div>
+      <div class="card-pool" id="pool" aria-label="Карточки для распределения"></div>
+    </section>
+    <div class="message" id="message" role="status" aria-live="polite">
+      <strong>Отличная работа! Все карточки на своих местах 🎉</strong>
+      <span>Хотите сыграть ещё раз? Нажмите «Начать заново».</span>
+    </div>
+  </main>
+
+  <div class="game-over" id="game-over" role="dialog" aria-modal="true" aria-labelledby="game-over-title">
+    <div class="game-over-card">
+      <svg class="game-over-art" viewBox="0 0 280 190" role="img" aria-label="Разбитая игровая жизнь и потухшая звезда">
+        <defs><linearGradient id="orb" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff8b98"/><stop offset="1" stop-color="#d83f57"/></linearGradient></defs>
+        <circle cx="140" cy="91" r="72" fill="#fff0f1"/>
+        <path d="M140 143c-7-5-44-27-44-56 0-22 28-31 44-8 16-23 44-14 44 8 0 29-37 51-44 56Z" fill="url(#orb)"/>
+        <path d="m128 76 10 13-9 10 12 9-8 14" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="m57 52 4 10 11 1-8 7 3 11-10-6-9 6 2-11-8-7 11-1zM220 35l3 8 9 1-7 6 2 9-7-5-8 5 2-9-6-6 9-1z" fill="#f3bd53"/>
+        <path d="M55 127h38M188 136h38M82 38l8 8M205 80l8-8" stroke="#a5aed0" stroke-width="4" stroke-linecap="round"/>
+        <path d="M114 158h52" stroke="#dce2ee" stroke-width="6" stroke-linecap="round"/>
+      </svg>
+      <h2 id="game-over-title">GAME OVER</h2>
+      <p>Закончились все три жизни. Попробуйте ещё раз!</p>
+      <button class="reset" id="play-again" type="button">Играть снова</button>
+    </div>
+  </div>
+  <script>
+    // Меняйте названия и описания здесь — идентификаторы должны оставаться уникальными.
+    const categories = [
+      { id: 'federal', name: 'Только федеральный центр', description: 'Вопросы исключительного ведения РФ' },
+      { id: 'joint', name: 'Совместное ведение федерального центра и субъектов РФ', description: 'Вопросы совместного ведения РФ и субъектов' }
+    ];
+
+    // Добавляйте карточки в этот массив: text — надпись, category — id категории выше.
+    const cardsData = [
+      { text: 'Внешняя политика и международные отношения РФ', category: 'federal' },
+      { text: 'Денежная эмиссия', category: 'federal' },
+      { text: 'Финансовое, валютное, таможенное регулирование', category: 'federal' },
+      { text: 'Вопросы войны и мира', category: 'federal' },
+      { text: 'Внешнеэкономические отношения РФ', category: 'federal' },
+      { text: 'Принятие и изменение федеральных законов', category: 'federal' },
+      { text: 'Судоустройство и прокуратура', category: 'federal' },
+      { text: 'Установление правовых основ единого рынка', category: 'federal' },
+      { text: 'Определение порядка продажи и покупки оружия, боеприпасов, военной техники', category: 'federal' },
+      { text: 'Определение статуса и защита государственной границы', category: 'federal' },
+      { text: 'Управление федеральной государственной собственностью', category: 'federal' },
+      { text: 'Природопользование, охрана окружающей среды', category: 'joint' },
+      { text: 'Кадры судебных и правоохранительных органов', category: 'joint' },
+      { text: 'Осуществление мер по борьбе с катастрофами, стихийными бедствиями', category: 'joint' },
+      { text: 'Обеспечение экологической безопасности', category: 'joint' },
+      { text: 'Вопросы владения, пользования и распоряжения землей, недрами, водными и другими природными ресурсами', category: 'joint' },
+      { text: 'Установление общих принципов налогообложения и сборов в Российской Федерации', category: 'joint' },
+      { text: 'Защита семьи, материнства, отцовства и детства', category: 'joint' },
+      { text: 'Разграничение государственной собственности', category: 'joint' },
+      { text: 'Социальное обеспечение', category: 'joint' }
+    ];
+
+    const pool = document.querySelector('#pool');
+    const categoryRoot = document.querySelector('#categories');
+    const progress = document.querySelector('#progress');
+    const message = document.querySelector('#message');
+    const livesDisplay = document.querySelector('#lives');
+    const gameOverScreen = document.querySelector('#game-over');
+    let completed = 0;
+    let lives = 3;
+    let gameOver = false;
+    let dragState = null;
+
+    function renderGame() {
+      completed = 0;
+      lives = 3;
+      gameOver = false;
+      livesDisplay.innerHTML = '♥ ♥ ♥';
+      livesDisplay.setAttribute('aria-label', 'Осталось три жизни');
+      gameOverScreen.classList.remove('visible');
+      progress.textContent = `0 из ${cardsData.length}`;
+      message.classList.remove('visible');
+      pool.replaceChildren();
+      categoryRoot.replaceChildren();
+
+      const shuffled = [...cardsData].sort(() => Math.random() - 0.5);
+      shuffled.forEach((item, index) => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.textContent = item.text;
+        card.dataset.category = item.category;
+        card.dataset.key = String(index);
+        card.setAttribute('role', 'button');
+        card.setAttribute('aria-label', `${item.text}. Перетащите в правильную категорию.`);
+        card.tabIndex = 0;
+        pool.append(card);
+      });
+
+      categories.forEach(category => {
+        const zone = document.createElement('section');
+        zone.className = 'zone';
+        zone.dataset.category = category.id;
+        zone.innerHTML = `<h2><span></span><span class="zone-count">0</span></h2><p></p><div class="zone-cards"></div>`;
+        zone.querySelector('h2 span').textContent = category.name;
+        zone.querySelector('p').textContent = category.description || 'Перетащите карточки сюда';
+        categoryRoot.append(zone);
+      });
+    }
+
+    function updateProgress() {
+      progress.textContent = `${completed} из ${cardsData.length}`;
+      if (completed === cardsData.length) message.classList.add('visible');
+    }
+
+    // Pointer Events поддерживают мышь, стилус и касание одним обработчиком.
+    document.addEventListener('pointerdown', event => {
+      if (gameOver) return;
+      const card = event.target.closest('.card');
+      if (!card || card.classList.contains('correct') || card.parentElement !== pool) return;
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+
+      const rect = card.getBoundingClientRect();
+      const placeholder = document.createElement('div');
+      placeholder.style.width = `${rect.width}px`;
+      placeholder.style.height = `${rect.height}px`;
+      placeholder.style.flex = `0 0 ${rect.width}px`;
+      placeholder.setAttribute('aria-hidden', 'true');
+      card.before(placeholder);
+      card.classList.add('dragging');
+      card.style.width = `${rect.width}px`;
+      card.style.left = `${rect.left}px`;
+      card.style.top = `${rect.top}px`;
+      card.setPointerCapture(event.pointerId);
+      dragState = { card, placeholder, pointerId: event.pointerId, offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top };
+      event.preventDefault();
+    });
+
+    document.addEventListener('pointermove', event => {
+      if (!dragState || event.pointerId !== dragState.pointerId) return;
+      const { card, offsetX, offsetY } = dragState;
+      card.style.left = `${event.clientX - offsetX}px`;
+      card.style.top = `${event.clientY - offsetY}px`;
+      document.querySelectorAll('.zone').forEach(zone => zone.classList.remove('active'));
+      const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('.zone');
+      if (target) target.classList.add('active');
+      event.preventDefault();
+    }, { passive: false });
+
+    document.addEventListener('pointerup', event => {
+      if (!dragState || event.pointerId !== dragState.pointerId) return;
+      const { card, placeholder } = dragState;
+      const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('.zone');
+      document.querySelectorAll('.zone').forEach(zone => zone.classList.remove('active'));
+      card.classList.remove('dragging');
+      card.style.cssText = '';
+      dragState = null;
+
+      if (target && target.dataset.category === card.dataset.category) {
+        target.querySelector('.zone-cards').append(card);
+        placeholder.remove();
+        card.classList.add('correct');
+        card.setAttribute('aria-label', `${card.textContent}: правильно, ${target.querySelector('h2 span').textContent}`);
+        const count = target.querySelectorAll('.card').length;
+        target.querySelector('.zone-count').textContent = count;
+        completed += 1;
+        updateProgress();
+      } else {
+        placeholder.replaceWith(card);
+        if (target) {
+          lives -= 1;
+          const hearts = Array.from({ length: 3 }, (_, index) => index < lives ? '♥' : '<span class="life-lost">♥</span>');
+          livesDisplay.innerHTML = hearts.join(' ');
+          livesDisplay.setAttribute('aria-label', `Осталось ${lives} ${lives === 1 ? 'жизнь' : 'жизни'}`);
+          card.classList.add('wrong');
+          card.addEventListener('animationend', () => card.classList.remove('wrong'), { once: true });
+          if (lives === 0) {
+            gameOver = true;
+            gameOverScreen.classList.add('visible');
+            document.querySelector('#play-again').focus();
+          }
+        }
+      }
+    });
+
+    document.querySelector('#reset').addEventListener('click', renderGame);
+    document.querySelector('#play-again').addEventListener('click', renderGame);
+    renderGame();
+  </script>
+</body>
+</html>
+
+
+
+
+
